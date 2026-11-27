@@ -1,0 +1,60 @@
+spring:
+  application:
+    name: kioskonube-pagos-service
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:kioskonube}
+    username: ${DB_USER:kioskoadmin}
+    password: ${DB_PASSWORD:}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        default_schema: pagos
+        hbm2ddl:
+          create_namespaces: true
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:rabbitmq}
+    port: 5672
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+
+  # ---------------- Cliente Kafka (PRODUCTOR de eventos de pago) ----------------
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: cl.kioskonube.pagos.messaging.kafka.JsonEventoSerializer
+      acks: all                       # un pago no se puede perder: espera a las réplicas
+      retries: 5
+      properties:
+        enable.idempotence: true
+        linger.ms: 0                  # las alertas de fraude se envían de inmediato
+        request.timeout.ms: 10000
+        delivery.timeout.ms: 30000
+        max.block.ms: 5000
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${COGNITO_ISSUER:https://cognito-idp.us-east-1.amazonaws.com/us-east-1_fWu8FjuqE}
+
+server:
+  port: 8087
+
+kioskonube:
+  antifraude:
+    max-intentos: 3                   # se bloquea si la misma tarjeta se usa MÁS de 3 veces...
+    ventana-segundos: 10              # ...dentro de 10 segundos
+  kafka:
+    topicos:
+      pagos: kioskonube.pagos
+  mensajeria:
+    notificaciones:
+      exchange: notificaciones.exchange
+      routing-key: notificacion.enviar
